@@ -33,7 +33,7 @@
     <link rel="stylesheet" href="https://binaryworld.kr/common/header.css">
     <link rel="stylesheet" href="https://binaryworld.kr/common/footer.css">
     <!-- 서비스 공용 디자인 (로컬 확인 땐 BW_COMMON 으로 주소를 바꿀 수 있음) -->
-    <link rel="stylesheet" th:href="${@environment.getProperty('bw.common', 'https://binaryworld.kr')} + '/common/service.css'" href="https://binaryworld.kr/common/service.css">
+    <link rel="stylesheet" th:href="${bwCommon} + '/common/service.css'" href="https://binaryworld.kr/common/service.css">
     <link rel="stylesheet" th:href="@{/css/vote-ui.css}">
     <link id="theme-style" rel="stylesheet" th:href="@{/css/main-light.css(v=2)}">
     <script>
@@ -200,7 +200,7 @@
         }
     }
 </script>
-<script th:src="${@environment.getProperty('bw.common', 'https://binaryworld.kr')} + '/common/service.js'" src="https://binaryworld.kr/common/service.js" defer></script>
+<script th:src="${bwCommon} + '/common/service.js'" src="https://binaryworld.kr/common/service.js" defer></script>
 <script src="https://binaryworld.kr/common/header.js" defer></script>
 <script src="https://binaryworld.kr/common/footer.js" defer></script>
 </body>
