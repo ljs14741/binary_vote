@@ -80,7 +80,9 @@
             <button type="submit" class="vote-button">투표하기</button>
         </div>
     </form>
-    <div th:if="${error}" class="error-message" th:text="${error}"></div>
+    <!--/* 오류 코드는 VoteRejectedException. 모르는 코드는 안 보여 줌 */-->
+    <div th:if="${error == 'already-voted'}" class="error-message">You have already voted.</div>
+    <div th:if="${error == 'multiple-not-allowed'}" class="error-message">중복 투표가 허용되지 않습니다.</div>
 </div>
 
 <div id="guideModal" class="modal-overlay" style="display: none;">

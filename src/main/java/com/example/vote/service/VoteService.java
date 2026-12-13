@@ -1,6 +1,7 @@
 package com.example.vote.service;
 
 import com.example.vote.dto.VoteDTO;
+import com.example.vote.dto.VoteResultsResponse;
 import com.example.vote.entity.Meet;
 import com.example.vote.entity.Options;
 import com.example.vote.entity.Vote;
@@ -18,6 +19,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -25,6 +28,16 @@ import java.util.stream.Collectors;
 
 @Service
 public class VoteService {
+    // 결과 화면 선택지 색 (30개까지, 순위 순서대로)
+    private static final List<String> RESULT_COLORS = List.of(
+            "#e11d48", "#f59e0b", "#6366f1", "#0d9488", "#db2777",
+            "#ea580c", "#4f46e5", "#be123c", "#14b8a6", "#a1a1aa",
+            "#fb7185", "#fbbf24", "#818cf8", "#2dd4bf", "#f472b6",
+            "#f43f5e", "#d97706", "#8b5cf6", "#06b6d4", "#71717a",
+            "#e11d48", "#f59e0b", "#6366f1", "#0d9488", "#db2777",
+            "#ea580c", "#4f46e5", "#be123c", "#14b8a6", "#a1a1aa"
+    );
+
     @Autowired
     private VoteRepository voteRepository;
 
@@ -144,14 +157,6 @@ public class VoteService {
         voteRepository.deleteById(id);
     }
 
-    public List<Vote> getAllPublicVotes() {
-        List<Vote> votes = voteRepository.findAllPublicVotesOrderByCreatedDateDesc();
-        for (Vote vote : votes) {
-            vote.setFormattedCreatedDate(vote.getCreatedDate().format(formatter));
-        }
-        return votes;
-    }
-
     // 비공개 투표 조회 (선택한 모임)
     public List<Vote> getAllPrivateVotes(Long meetId) {
         List<Vote> votes = voteRepository.findPrivateVotesByMeetId(meetId);
@@ -161,19 +166,28 @@ public class VoteService {
         return votes;
     }
 
-    public Long getResultCountByVoteId(Long voteId) {
-        return voteResultRepository.countByVoteId(voteId);
-    }
-
     public Vote getVoteById(Long id) {
         return voteRepository.findById(id).orElseThrow(() -> new RuntimeException("Vote not found"));
+    }
+
+    // 한 사람(sessionId)의 표 저장. 중복 투표 안 되는 투표에 여러 개 고르면 거절
+    public void submitVote(Long voteId, List<Long> optionNumbers, String sessionId) {
+        Vote vote = getVoteById(voteId);
+        if (vote.getAllowMultipleVotes()) {
+            voteMultiple(voteId, optionNumbers, sessionId);
+            return;
+        }
+        if (optionNumbers.size() > 1) {
+            throw new VoteRejectedException(VoteRejectedException.MULTIPLE_NOT_ALLOWED);
+        }
+        vote(voteId, optionNumbers.get(0), sessionId);
     }
 
     public void vote(Long voteId, Long optionNumber, String sessionId) {
         // 중복 투표 확인
         List<VoteResult> existingVotes = voteResultRepository.findByVoteIdAndUserId(voteId, sessionId);
         if (!existingVotes.isEmpty()) {
-            throw new IllegalArgumentException("You have already voted.");
+            throw new VoteRejectedException(VoteRejectedException.ALREADY_VOTED);
         }
 
         Vote vote = getVoteById(voteId);
@@ -192,7 +206,7 @@ public class VoteService {
     public void voteMultiple(Long voteId, List<Long> optionNumbers, String sessionId) {
         List<VoteResult> existingVotes = voteResultRepository.findByVoteIdAndUserId(voteId, sessionId);
         if (!existingVotes.isEmpty()) {
-            throw new IllegalArgumentException("You have already voted.");
+            throw new VoteRejectedException(VoteRejectedException.ALREADY_VOTED);
         }
 
         Vote vote = getVoteById(voteId);
@@ -217,12 +231,53 @@ public class VoteService {
         return (long) uniqueUserIds.size();
     }
 
-    public List<Options> getOptionsByVoteId(Long voteId) {
-        return optionRepository.findByVoteIdWithResults(voteId);
+    // 투표 목록에 보일 참여자 수 (투표 id → 참여한 사람 수)
+    public Map<Long, Long> getParticipantCounts(List<Vote> votes) {
+        Map<Long, Long> counts = new HashMap<>();
+        for (Vote vote : votes) {
+            counts.put(vote.getId(), getUniqueUserCountByVoteId(vote.getId()));
+        }
+        return counts;
     }
 
-    public int countVotesByOptionNumber(Long voteId, Long optionNumber) {
-        return voteResultRepository.countByVoteIdAndOptionNumber(voteId, optionNumber).intValue();
+    // 결과 화면: 선택지를 표 많은 순(같으면 번호 순)으로 줄 세우고 1위·공동 1위를 정함
+    public VoteResultsResponse getResults(Long voteId) {
+        Vote vote = getVoteById(voteId);
+        List<Options> options = new ArrayList<>(getOptionsByVoteId(voteId));
+        Map<Long, Long> results = getResultCountByVoteIdGrouped(voteId);
+        Long totalParticipants = getUniqueUserCountByVoteId(voteId);
+        long totalVotes = results.values().stream().mapToLong(Long::longValue).sum();
+
+        options.sort((a, b) -> {
+            int byCount = Long.compare(countOf(results, b), countOf(results, a));
+            if (byCount != 0) {
+                return byCount;
+            }
+            return Long.compare(
+                    a.getOptionNumber() != null ? a.getOptionNumber() : 0L,
+                    b.getOptionNumber() != null ? b.getOptionNumber() : 0L
+            );
+        });
+
+        Options winner = null;
+        boolean winnerTied = false;
+        double winnerPercent = 0;
+        if (totalVotes > 0 && !options.isEmpty()) {
+            winner = options.get(0);
+            long winnerCount = countOf(results, winner);
+            winnerPercent = winnerCount * 100.0 / totalVotes;
+            winnerTied = options.size() > 1 && winnerCount == countOf(results, options.get(1));
+        }
+        return new VoteResultsResponse(vote, options, results, totalParticipants, totalVotes,
+                winner, winnerPercent, winnerTied, RESULT_COLORS);
+    }
+
+    private long countOf(Map<Long, Long> results, Options option) {
+        return results.getOrDefault(option.getOptionNumber(), 0L);
+    }
+
+    public List<Options> getOptionsByVoteId(Long voteId) {
+        return optionRepository.findByVoteIdWithResults(voteId);
     }
 
     public Map<Long, Long> getResultCountByVoteIdGrouped(Long voteId) {
@@ -251,31 +306,6 @@ public class VoteService {
                 .delYn(vote.getDelYn())
                 .createdDate(vote.getCreatedDate())
                 .updatedDate(vote.getUpdatedDate())
-                .build();
-    }
-
-    public Vote convertToEntity(VoteDTO voteDTO) {
-        Meet meet = null;
-        if (voteDTO.getMeetId() != null) {
-            meet = meetRepository.findById(voteDTO.getMeetId())
-                    .orElseThrow(() -> new IllegalArgumentException("Invalid meet ID: " + voteDTO.getMeetId()));
-        }
-
-        return Vote.builder()
-                .id(voteDTO.getId())
-                .kakaoId(voteDTO.getKakaoId())
-                .votePassword(voteDTO.getVotePassword())
-                .meet(meet)
-                .voteType(voteDTO.getVoteType())
-                .endTime(voteDTO.getEndTime())
-                .allowMultipleVotes(voteDTO.getAllowMultipleVotes())
-                .maxOptions(voteDTO.getMaxOptions())
-                .title(voteDTO.getTitle())
-                .formattedCreatedDate(voteDTO.getFormattedCreatedDate())
-                .updYn("Y")
-                .delYn("N")
-                .createdDate(voteDTO.getCreatedDate())
-                .updatedDate(voteDTO.getUpdatedDate())
                 .build();
     }
 

@@ -1,7 +1,10 @@
 package com.example.vote.service;
 
 import com.example.vote.dto.VoteDTO;
+import com.example.vote.dto.VoteResultsResponse;
+import com.example.vote.entity.Options;
 import com.example.vote.entity.Vote;
+import com.example.vote.entity.VoteResult;
 import com.example.vote.repository.MeetRepository;
 import com.example.vote.repository.OptionRepository;
 import com.example.vote.repository.VoteRepository;
@@ -82,5 +85,68 @@ class VoteServiceTest {
         when(voteRepository.findById(5L)).thenReturn(Optional.of(existing()));
         assertFalse(voteService.checkVotePassword(5L, null));
         assertTrue(voteService.checkVotePassword(5L, "old1"));
+    }
+
+    private VoteResult ballot(long optionNumber, String user) {
+        return VoteResult.builder().optionNumber(optionNumber).userId(user).build();
+    }
+
+    private Options option(long number, String text) {
+        return Options.builder().optionNumber(number).optionText(text).build();
+    }
+
+    @Test
+    void 중복투표_안되는데_여러개_고르면_코드로_거절() {
+        Vote vote = existing();
+        vote.setAllowMultipleVotes(false);
+        when(voteRepository.findById(5L)).thenReturn(Optional.of(vote));
+
+        VoteRejectedException e = assertThrows(VoteRejectedException.class,
+                () -> voteService.submitVote(5L, List.of(1L, 2L), "s1"));
+        assertEquals(VoteRejectedException.MULTIPLE_NOT_ALLOWED, e.getCode());
+    }
+
+    @Test
+    void 이미_투표했으면_코드로_거절() {
+        Vote vote = existing();
+        vote.setAllowMultipleVotes(true);
+        when(voteRepository.findById(5L)).thenReturn(Optional.of(vote));
+        when(voteResultRepository.findByVoteIdAndUserId(5L, "s1")).thenReturn(List.of(ballot(1, "s1")));
+
+        VoteRejectedException e = assertThrows(VoteRejectedException.class,
+                () -> voteService.submitVote(5L, List.of(1L), "s1"));
+        assertEquals(VoteRejectedException.ALREADY_VOTED, e.getCode());
+    }
+
+    @Test
+    void 결과는_표많은순_같으면_번호순이고_공동1위를_알림() {
+        when(voteRepository.findById(5L)).thenReturn(Optional.of(existing()));
+        when(optionRepository.findByVoteIdWithResults(5L))
+                .thenReturn(List.of(option(1, "가"), option(2, "나"), option(3, "다")));
+        when(voteResultRepository.findByVoteId(5L))
+                .thenReturn(List.of(ballot(3, "a"), ballot(2, "b"), ballot(3, "c"), ballot(2, "c")));
+
+        VoteResultsResponse r = voteService.getResults(5L);
+
+        assertEquals(List.of("나", "다", "가"), r.options().stream().map(Options::getOptionText).toList());
+        assertEquals(4, r.totalVotes());
+        assertEquals(3L, r.totalParticipants());
+        assertEquals("나", r.winner().getOptionText());
+        assertTrue(r.winnerTied());
+        assertEquals(50.0, r.winnerPercent());
+        assertEquals(30, r.colorPalette().size());
+    }
+
+    @Test
+    void 표가_없으면_1위_없음() {
+        when(voteRepository.findById(5L)).thenReturn(Optional.of(existing()));
+        when(optionRepository.findByVoteIdWithResults(5L)).thenReturn(List.of(option(1, "가")));
+        when(voteResultRepository.findByVoteId(5L)).thenReturn(List.of());
+
+        VoteResultsResponse r = voteService.getResults(5L);
+
+        assertNull(r.winner());
+        assertEquals(0, r.totalVotes());
+        assertFalse(r.winnerTied());
     }
 }

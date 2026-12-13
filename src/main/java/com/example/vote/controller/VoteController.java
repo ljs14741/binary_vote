@@ -5,10 +5,12 @@ import org.springframework.http.HttpStatus;
 import com.example.vote.config.EditAuth;
 import com.example.vote.dto.MeetDTO;
 import com.example.vote.dto.VoteDTO;
+import com.example.vote.dto.VoteResultsResponse;
 import com.example.vote.entity.Options;
 import com.example.vote.entity.Vote;
 import com.example.vote.service.MeetService;
 import com.example.vote.service.VisitorService;
+import com.example.vote.service.VoteRejectedException;
 import com.example.vote.service.VoteService;
 import jakarta.servlet.http.Cookie;
 import jakarta.servlet.http.HttpServletRequest;
@@ -55,16 +57,9 @@ public class VoteController {
                                   HttpServletResponse response) {
 
         Page<Vote> votePage = voteService.getPagedPublicVotes(page, size, sort);
-        Map<Long, Long> voteResults = new HashMap<>();
-
-        for (Vote vote : votePage.getContent()) {
-            Long voteId = vote.getId();
-            Long uniqueUserCount = voteService.getUniqueUserCountByVoteId(voteId);
-            voteResults.put(voteId, uniqueUserCount);
-        }
 
         model.addAttribute("votes", votePage.getContent());
-        model.addAttribute("voteResults", voteResults);
+        model.addAttribute("voteResults", voteService.getParticipantCounts(votePage.getContent()));
         model.addAttribute("currentPage", votePage.getNumber());
         model.addAttribute("totalPages", votePage.getTotalPages());
 
@@ -164,98 +159,34 @@ public class VoteController {
     }
 
     @PostMapping("/vote/{id}")
-    public String submitVote(@PathVariable Long id, @RequestParam List<Long> optionNumbers, HttpServletRequest request, HttpServletResponse response, Model model) {
+    public String submitVote(@PathVariable Long id, @RequestParam List<Long> optionNumbers, HttpServletRequest request, HttpServletResponse response) {
         String sessionId = getSessionIdFromCookie(request);
-
         if (sessionId == null) {
             sessionId = UUID.randomUUID().toString();
             setSessionIdCookie(response, sessionId);
-            log.debug("Generated new session ID: " + sessionId);
-        } else {
-            log.debug("Using existing session ID: " + sessionId);
         }
-
-        Vote vote = voteService.getVoteById(id);
-        Long meetId = vote.getMeet() != null ? vote.getMeet().getId() : null;
 
         try {
-            if (vote.getAllowMultipleVotes()) {
-                log.debug("Multiple votes allowed. Voting with session ID: " + sessionId);
-                voteService.voteMultiple(id, optionNumbers, sessionId);
-            } else {
-                if (optionNumbers.size() > 1) {
-                    throw new IllegalArgumentException("중복 투표가 허용되지 않습니다.");
-                }
-                log.debug("Single vote allowed. Voting with session ID: " + sessionId);
-                voteService.vote(id, optionNumbers.get(0), sessionId);
-            }
-        } catch (IllegalArgumentException e) {
-            log.error("Voting error: " + e.getMessage());
-            return "redirect:/vote/" + id + "?error=" + e.getMessage();
+            voteService.submitVote(id, optionNumbers, sessionId);
+        } catch (VoteRejectedException e) {
+            log.info("투표 거절 id={} code={}", id, e.getCode());
+            return "redirect:/vote/" + id + "?error=" + e.getCode();
         }
-
         return "redirect:/vote/results/" + id;
-
-
     }
 
     @GetMapping("/vote/results/{id}")
     public String viewVoteResults(@PathVariable Long id, Model model) {
-        Vote vote = voteService.getVoteById(id);
-        List<Options> options = new ArrayList<>(voteService.getOptionsByVoteId(id));
-        Map<Long, Long> results = voteService.getResultCountByVoteIdGrouped(id);
-
-        Long totalParticipants = voteService.getUniqueUserCountByVoteId(id);
-
-        long totalVotesCast = 0;
-        for (Long count : results.values()) {
-            totalVotesCast += count;
-        }
-
-        options.sort((a, b) -> {
-            long ca = results.getOrDefault(a.getOptionNumber(), 0L);
-            long cb = results.getOrDefault(b.getOptionNumber(), 0L);
-            int byCount = Long.compare(cb, ca);
-            if (byCount != 0) {
-                return byCount;
-            }
-            return Long.compare(
-                    a.getOptionNumber() != null ? a.getOptionNumber() : 0L,
-                    b.getOptionNumber() != null ? b.getOptionNumber() : 0L
-            );
-        });
-
-        Options winner = null;
-        boolean winnerTied = false;
-        double winnerPercent = 0;
-        if (totalVotesCast > 0 && !options.isEmpty()) {
-            winner = options.get(0);
-            long winnerCount = results.getOrDefault(winner.getOptionNumber(), 0L);
-            winnerPercent = winnerCount * 100.0 / totalVotesCast;
-            if (options.size() > 1) {
-                long secondCount = results.getOrDefault(options.get(1).getOptionNumber(), 0L);
-                winnerTied = winnerCount == secondCount;
-            }
-        }
-
-        List<String> colorPalette = Arrays.asList(
-                "#e11d48", "#f59e0b", "#6366f1", "#0d9488", "#db2777",
-                "#ea580c", "#4f46e5", "#be123c", "#14b8a6", "#a1a1aa",
-                "#fb7185", "#fbbf24", "#818cf8", "#2dd4bf", "#f472b6",
-                "#f43f5e", "#d97706", "#8b5cf6", "#06b6d4", "#71717a",
-                "#e11d48", "#f59e0b", "#6366f1", "#0d9488", "#db2777",
-                "#ea580c", "#4f46e5", "#be123c", "#14b8a6", "#a1a1aa"
-        );
-
-        model.addAttribute("colorPalette", colorPalette);
-        model.addAttribute("vote", vote);
-        model.addAttribute("options", options);
-        model.addAttribute("results", results);
-        model.addAttribute("totalParticipants", totalParticipants);
-        model.addAttribute("totalVotes", totalVotesCast);
-        model.addAttribute("winner", winner);
-        model.addAttribute("winnerPercent", winnerPercent);
-        model.addAttribute("winnerTied", winnerTied);
+        VoteResultsResponse r = voteService.getResults(id);
+        model.addAttribute("vote", r.vote());
+        model.addAttribute("options", r.options());
+        model.addAttribute("results", r.results());
+        model.addAttribute("totalParticipants", r.totalParticipants());
+        model.addAttribute("totalVotes", r.totalVotes());
+        model.addAttribute("winner", r.winner());
+        model.addAttribute("winnerPercent", r.winnerPercent());
+        model.addAttribute("winnerTied", r.winnerTied());
+        model.addAttribute("colorPalette", r.colorPalette());
         return "voteResults";
     }
 
