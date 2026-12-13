@@ -10,6 +10,8 @@ import com.example.vote.repository.OptionRepository;
 import com.example.vote.repository.VoteRepository;
 import com.example.vote.repository.VoteResultRepository;
 import org.junit.jupiter.api.Test;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.server.ResponseStatusException;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
@@ -148,5 +150,13 @@ class VoteServiceTest {
         assertNull(r.winner());
         assertEquals(0, r.totalVotes());
         assertFalse(r.winnerTied());
+    }
+
+    @Test
+    void 없는_투표는_404() {
+        when(voteRepository.findById(999L)).thenReturn(Optional.empty());
+
+        ResponseStatusException e = assertThrows(ResponseStatusException.class, () -> voteService.getResults(999L));
+        assertEquals(HttpStatus.NOT_FOUND, e.getStatusCode());
     }
 }

@@ -15,8 +15,10 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
@@ -166,8 +168,9 @@ public class VoteService {
         return votes;
     }
 
+    // 없는 투표는 404 (공용 오류 화면)
     public Vote getVoteById(Long id) {
-        return voteRepository.findById(id).orElseThrow(() -> new RuntimeException("Vote not found"));
+        return voteRepository.findById(id).orElseThrow(() -> notFound(id));
     }
 
     // 한 사람(sessionId)의 표 저장. 중복 투표 안 되는 투표에 여러 개 고르면 거절
@@ -272,6 +275,10 @@ public class VoteService {
                 winner, winnerPercent, winnerTied, RESULT_COLORS);
     }
 
+    private ResponseStatusException notFound(Long id) {
+        return new ResponseStatusException(HttpStatus.NOT_FOUND, "투표 없음 id=" + id);
+    }
+
     private long countOf(Map<Long, Long> results, Options option) {
         return results.getOrDefault(option.getOptionNumber(), 0L);
     }
@@ -310,7 +317,7 @@ public class VoteService {
     }
 
     public VoteDTO getVoteDTOById(Long id) {
-        Vote vote = voteRepository.findById(id).orElseThrow(() -> new RuntimeException("Vote not found"));
+        Vote vote = getVoteById(id);
         return convertToDTO(vote);
     }
 }

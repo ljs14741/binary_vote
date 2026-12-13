@@ -10,10 +10,12 @@ import jakarta.servlet.http.HttpSession;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpStatus;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.util.HashMap;
 import java.util.List;
@@ -63,30 +65,18 @@ public class MeetController {
 
     @GetMapping("/{id}")
     public String getMeetById(@PathVariable Long id, Model model, HttpSession session) {
-        Optional<MeetDTO> optionalMeet = meetService.getMeetById(id);
-        if (optionalMeet.isPresent()) {
-            MeetDTO meet = optionalMeet.get();
-            String sessionPassword = (String) session.getAttribute("meetPassword");
-            if (meet.getMeetPassword().equals(sessionPassword)) {
-                model.addAttribute("meet", meet);
-                List<Vote> votes = voteService.getAllPrivateVotes(id);
-                Map<Long, Long> voteResults = new HashMap<>();
-
-                for (Vote vote : votes) {
-                    Long voteId = vote.getId();
-                    Long uniqueUserCount = voteService.getUniqueUserCountByVoteId(voteId);
-                    voteResults.put(voteId, uniqueUserCount);
-                }
-
-                model.addAttribute("votes", votes);
-                model.addAttribute("voteResults", voteResults);
-                return "privateVoteRoom";
-            } else {
-                model.addAttribute("error", "비밀번호가 필요합니다.");
-                return "redirect:/meet/privateVoteList";
-            }
+        // 없는 모임은 404 (공용 오류 화면), 비밀번호 안 넣었으면 목록으로
+        MeetDTO meet = meetService.getMeetById(id)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "모임 없음 id=" + id));
+        String sessionPassword = (String) session.getAttribute("meetPassword");
+        if (!meet.getMeetPassword().equals(sessionPassword)) {
+            return "redirect:/meet/privateVoteList";
         }
-        return "redirect:/meet/privateVoteList";
+        List<Vote> votes = voteService.getAllPrivateVotes(id);
+        model.addAttribute("meet", meet);
+        model.addAttribute("votes", votes);
+        model.addAttribute("voteResults", voteService.getParticipantCounts(votes));
+        return "privateVoteRoom";
     }
 
     @PostMapping("/join")
