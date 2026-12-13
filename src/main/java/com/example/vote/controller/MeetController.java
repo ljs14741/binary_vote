@@ -48,13 +48,6 @@ public class MeetController {
         return "redirect:/meet/privateVoteList";
     }
 
-    @GetMapping("/list")
-    public String getAllMeets(Model model) {
-        List<MeetDTO> meets = meetService.getAllMeets();
-        model.addAttribute("meets", meets);
-        return "meetList";
-    }
-
     @GetMapping("/privateVoteList")
     public String getAllPrivateMeets(
             @RequestParam(defaultValue = "0") int page,
@@ -90,10 +83,10 @@ public class MeetController {
                 return "privateVoteRoom";
             } else {
                 model.addAttribute("error", "비밀번호가 필요합니다.");
-                return "redirect:/privateVoteList";
+                return "redirect:/meet/privateVoteList";
             }
         }
-        return "redirect:/privateVoteList";
+        return "redirect:/meet/privateVoteList";
     }
 
     @PostMapping("/join")

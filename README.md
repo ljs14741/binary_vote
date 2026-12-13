@@ -3,7 +3,7 @@
 
 ## 실행
 - 필요: Java 17, 로컬 MySQL 의 `bitcoin` DB
-- 설정: `SPRING_DATASOURCE_URL`·`SPRING_DATASOURCE_USERNAME`·`SPRING_DATASOURCE_PASSWORD` 환경변수 (값은 여기 안 적음. `application.yml` 의 AWS RDS 주소는 옛 설정이고 운영에서는 환경변수가 덮어씀)
+- 설정: `SPRING_DATASOURCE_URL`·`SPRING_DATASOURCE_USERNAME`·`SPRING_DATASOURCE_PASSWORD` 환경변수 (값은 여기 안 적음. `application.yml` 기본값은 로컬 MySQL 이고 운영에서는 compose 환경변수가 덮어씀)
 - `./gradlew bootRun` → http://localhost:8080
 - 테스트: `./gradlew test`
 
