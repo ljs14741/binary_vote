@@ -1,0 +1,11 @@
+# 테스트는 운영 MySQL 에 붙지 않고 H2 메모리 DB 를 씀 (이 파일이 main 의 application.yml 을 가림)
+spring:
+  datasource:
+    url: jdbc:h2:mem:testdb
+    driver-class-name: org.h2.Driver
+    username: sa
+    password:
+  jpa:
+    hibernate:
+      ddl-auto: create-drop
+    show-sql: false
