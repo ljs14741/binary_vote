@@ -45,7 +45,6 @@ public class VoteController {
         return view;
     }
 
-    // 공개 투표 목록 조회
     @GetMapping("/")
     public String publicListVotes(@RequestParam(defaultValue = "0") int page,
                                   @RequestParam(defaultValue = "10") int size,
@@ -79,7 +78,6 @@ public class VoteController {
         return "voteList";
     }
 
-    // 투표 생성 화면 조회
     @GetMapping("/vote/create")
     public String createVoteForm(@RequestParam(required = false) String voteType, Model model,@RequestParam(required = false) Long meetId) {
         VoteDTO vote = new VoteDTO();
@@ -90,7 +88,6 @@ public class VoteController {
         return "createVote";
     }
 
-    // 투표 수정 화면 조회
     @GetMapping("/vote/edit/{id}")
     public String editVoteForm(@PathVariable Long id, Model model, HttpSession session) {
         EditAuth.require(session, EditAuth.voteKey(id));
@@ -105,7 +102,6 @@ public class VoteController {
         return "editVote";
     }
 
-    // 투표 생성하기
     @PostMapping("/vote")
     public String createVote(@ModelAttribute VoteDTO voteDTO, @RequestParam List<String> options, @RequestParam(required = false) String voteType, Model model, Long meetId) {
         if (voteDTO.getAllowMultipleVotes() == null) {
@@ -124,7 +120,6 @@ public class VoteController {
         }
     }
 
-    // 투표 수정
     @PostMapping("/vote/update/{id}")
     @Transactional
     public String updateVote(@PathVariable Long id, @ModelAttribute VoteDTO voteDTO, @RequestParam List<String> options, HttpSession session) {
@@ -140,7 +135,6 @@ public class VoteController {
         }
     }
 
-    // 투표 화면 조회
     @GetMapping("/vote/{id}")
     public String vote(@PathVariable Long id, Model model, @RequestParam(required = false) String error) {
         Vote vote = voteService.getVoteById(id);
@@ -153,7 +147,6 @@ public class VoteController {
         return "vote";
     }
 
-    // 투표 삭제
     @PostMapping("/vote/delete/{id}")
     public String deleteVote(@PathVariable Long id, HttpSession session) {
         EditAuth.require(session, EditAuth.voteKey(id));
@@ -170,7 +163,6 @@ public class VoteController {
         }
     }
 
-    // 투표하기
     @PostMapping("/vote/{id}")
     public String submitVote(@PathVariable Long id, @RequestParam List<Long> optionNumbers, HttpServletRequest request, HttpServletResponse response, Model model) {
         String sessionId = getSessionIdFromCookie(request);
@@ -204,15 +196,9 @@ public class VoteController {
 
         return "redirect:/vote/results/" + id;
 
-//        if (vote.getVoteType() == Vote.VoteType.PUBLIC) {
-//            return "redirect:/";
-//        } else {
-//            return "redirect:/meet/" + meetId;
-//        }
 
     }
 
-    // 투표 결과 화면 조회
     @GetMapping("/vote/results/{id}")
     public String viewVoteResults(@PathVariable Long id, Model model) {
         Vote vote = voteService.getVoteById(id);

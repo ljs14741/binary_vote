@@ -68,7 +68,6 @@ public class MeetController {
         return "privateVoteList";
     }
 
-    // 모임 참여
     @GetMapping("/{id}")
     public String getMeetById(@PathVariable Long id, Model model, HttpSession session) {
         Optional<MeetDTO> optionalMeet = meetService.getMeetById(id);
@@ -126,7 +125,6 @@ public class MeetController {
     }
 
 
-    // 모임 수정
     @GetMapping("/edit/{id}")
     public String editMeetForm(@PathVariable Long id, Model model, HttpSession session) {
         EditAuth.require(session, EditAuth.meetKey(id));
@@ -136,15 +134,10 @@ public class MeetController {
             meet.setMeetPassword(null);
             model.addAttribute("meet", meet);
         });
-//        Optional<MeetDTO> optionalMeet = meetService.getMeetById(id);
-//
-//        MeetDTO meet = optionalMeet.get();
-//        model.addAttribute("meet", meet);
 
         return "editMeet";
     }
 
-    // 모임 수정
     @PostMapping("/edit/{id}")
     public String editMeet(@PathVariable Long id, @ModelAttribute MeetDTO meetDTO, HttpSession session) {
         EditAuth.require(session, EditAuth.meetKey(id));
@@ -152,7 +145,6 @@ public class MeetController {
         return "redirect:/meet/privateVoteList";
     }
 
-    // 모임 삭제
     @PostMapping("/delete/{id}")
     public String deleteMeet(@PathVariable Long id, HttpSession session) {
         EditAuth.require(session, EditAuth.meetKey(id));

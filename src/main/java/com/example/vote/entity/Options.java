@@ -10,17 +10,17 @@ import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 
-@Getter //클래스의 포함된 멤버 변수의 모든 getter 매서드를 생성
+@Getter
 @Setter
-@Builder // sql에 값 넣는것
-@ToString // 객체의 값 확인
-@AllArgsConstructor //생성자 자동 완성
-@NoArgsConstructor //생성자 자동 완성
+@Builder
+@ToString
+@AllArgsConstructor
+@NoArgsConstructor
 @EntityListeners(AuditingEntityListener.class)
-@Entity(name="options")// class에 지정할 테이블명
+@Entity(name="options")
 public class Options {
     @Id
-    @GeneratedValue(strategy = GenerationType.IDENTITY) // PK를 생성 전략 설정 GenerationType.SEQUENCE
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
     @Column(name = "option_id")
     private Long id;
 
@@ -29,7 +29,6 @@ public class Options {
 
     @ManyToOne
     @JoinColumn(name = "vote_id")
-//    @Column(name = "vote_id")
     private Vote vote;
 
     @Column(name = "option_text")

@@ -41,17 +41,16 @@ public class VoteService {
 
     public Page<Vote> getPagedPublicVotes(int page, int size, String sort) {
 
-        // 1. 인기순 정렬 요청인 경우
+        // 인기순: 투표 수로 정렬하는 커스텀 쿼리
         if ("popular".equals(sort)) {
-            // 인기순은 Repository의 커스텀 쿼리 사용 (Pageable에는 size와 page 정보만 전달)
             Pageable pageable = PageRequest.of(page, size);
             Page<Vote> votePage = voteRepository.findByVoteTypeOrderByPopularity(Vote.VoteType.PUBLIC, pageable);
 
-            formatCreatedDate(votePage); // 날짜 포맷팅 로직 추출
+            formatCreatedDate(votePage);
             return votePage;
         }
 
-        // 2. 최신순(기본) 정렬 요청인 경우
+        // 최신순 (기본)
         else {
             Pageable pageable = PageRequest.of(page, size, Sort.by("createdDate").descending());
             Page<Vote> votePage = voteRepository.findByVoteType(Vote.VoteType.PUBLIC, pageable);
@@ -61,7 +60,6 @@ public class VoteService {
         }
     }
 
-    // (중복 코드 제거용 헬퍼 메서드)
     private void formatCreatedDate(Page<Vote> votePage) {
         votePage.getContent().forEach(vote -> {
             if (vote.getCreatedDate() != null) {
@@ -96,7 +94,7 @@ public class VoteService {
         long optionNumber = 1;
         for (String optionText : options) {
             Options option = new Options();
-            option.setOptionNumber(optionNumber); // 수동으로 번호 설정
+            option.setOptionNumber(optionNumber);
             option.setVote(savedVote);
             option.setOptionText(optionText);
             optionRepository.save(option);
@@ -118,7 +116,7 @@ public class VoteService {
             vote.setVotePassword(voteDTO.getVotePassword());
         }
         Vote savedVote = voteRepository.save(vote);
-//        optionRepository.deleteByVoteId(savedVote.getId()); // 여기서 동시성 제어 문제가 발생. 기존 코드: 한 번의 SQL DELETE 문으로 일괄 삭제. 수정된 코드: 여러 번의 SQL DELETE 문으로 개별 삭제. // 삭제 작업을 더 세밀하게 제어 -> 동시성제어
+        // 옛 선택지는 하나씩 지움 (한 번에 지우는 deleteByVoteId 는 동시 수정 때 문제가 있었음)
         List<Options> existingOptions = optionRepository.findByVoteId(savedVote.getId());
         for (Options option : existingOptions) {
             optionRepository.delete(option);
@@ -126,7 +124,7 @@ public class VoteService {
         long optionNumber = 1;
         for (String optionText : options) {
             Options option = new Options();
-            option.setOptionNumber(optionNumber); // 수동으로 번호 설정
+            option.setOptionNumber(optionNumber);
             option.setVote(savedVote);
             option.setOptionText(optionText);
             optionRepository.save(option);
@@ -135,21 +133,17 @@ public class VoteService {
         return savedVote;
     }
 
-    // 투표 삭제
     @Transactional
     public void deleteVote(Long id) {
         voteResultRepository.deleteByVoteId(id);
 
         List<Options> options = optionRepository.findByVoteId(id);
         for (Options option : options) {
-            // 옵션 삭제
             optionRepository.delete(option);
         }
-        // 투표 삭제
         voteRepository.deleteById(id);
     }
 
-    // 공개 투표만 조회
     public List<Vote> getAllPublicVotes() {
         List<Vote> votes = voteRepository.findAllPublicVotesOrderByCreatedDateDesc();
         for (Vote vote : votes) {
@@ -260,7 +254,6 @@ public class VoteService {
                 .build();
     }
 
-    // Convert VoteDTO to Vote entity
     public Vote convertToEntity(VoteDTO voteDTO) {
         Meet meet = null;
         if (voteDTO.getMeetId() != null) {
@@ -286,7 +279,6 @@ public class VoteService {
                 .build();
     }
 
-    // Fetch Vote by ID and return as VoteDTO
     public VoteDTO getVoteDTOById(Long id) {
         Vote vote = voteRepository.findById(id).orElseThrow(() -> new RuntimeException("Vote not found"));
         return convertToDTO(vote);
