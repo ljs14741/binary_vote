@@ -18,7 +18,7 @@ master 에 push → Jenkins `binaryworld-vote` 잡이 `./gradlew clean build -x 
 | 투표 만들기·고치기·지우기 | `/vote/create` `/vote/edit/{id}` `/vote/delete/{id}` | `VoteController` · `service/VoteService` · `templates/createVote.html`·`editVote.html` |
 | 투표하기·결과 | `/vote/{id}` `/vote/results/{id}` | `VoteController` · `templates/vote.html`·`voteResults.html` |
 | 모임 투표방 | `/meet/...` | `controller/MeetController` · `service/MeetService` · `templates/createMeet.html`·`editMeet.html`·`privateVoteList.html`·`privateVoteRoom.html` |
-| 수정·삭제 전 비밀번호 확인 | - | `common/EditAuth` (세션에 10분 확인 표시) |
+| 수정·삭제 전 비밀번호 확인 | - | `config/EditAuth` (세션에 10분 확인 표시) |
 | 방명록 API | `/api/guestbook` | `GuestbookController` · `GuestbookService`·`GuestbookPassword` (공용 복사본) |
 | 방문자 수 | `/api/visit/...` | `VisitorController` · `VisitorService` (공용 복사본) |
 | 소개·문의·개인정보 | `/about` 등 | binaryworld.kr 로 301 |

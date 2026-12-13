@@ -1,4 +1,4 @@
-package com.example.vote.common;
+package com.example.vote.config;
 
 import jakarta.servlet.http.HttpSession;
 import org.springframework.http.HttpStatus;

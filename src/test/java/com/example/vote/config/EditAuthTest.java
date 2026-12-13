@@ -1,4 +1,4 @@
-package com.example.vote.common;
+package com.example.vote.config;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.mock.web.MockHttpSession;

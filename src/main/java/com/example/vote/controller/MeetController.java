@@ -1,6 +1,6 @@
 package com.example.vote.controller;
 
-import com.example.vote.common.EditAuth;
+import com.example.vote.config.EditAuth;
 import com.example.vote.dto.MeetDTO;
 import com.example.vote.entity.Vote;
 import com.example.vote.repository.MeetRepository;

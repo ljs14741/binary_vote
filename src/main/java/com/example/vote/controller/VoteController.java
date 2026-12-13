@@ -2,7 +2,7 @@ package com.example.vote.controller;
 
 import org.springframework.web.servlet.view.RedirectView;
 import org.springframework.http.HttpStatus;
-import com.example.vote.common.EditAuth;
+import com.example.vote.config.EditAuth;
 import com.example.vote.dto.MeetDTO;
 import com.example.vote.dto.VoteDTO;
 import com.example.vote.entity.Options;

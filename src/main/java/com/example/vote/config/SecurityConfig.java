@@ -1,4 +1,4 @@
-package com.example.vote.common;
+package com.example.vote.config;
 
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
