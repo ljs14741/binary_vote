@@ -2,6 +2,7 @@ package com.example.vote.controller;
 
 import org.springframework.web.servlet.view.RedirectView;
 import org.springframework.http.HttpStatus;
+import com.example.vote.common.EditAuth;
 import com.example.vote.dto.MeetDTO;
 import com.example.vote.dto.VoteDTO;
 import com.example.vote.entity.Options;
@@ -91,10 +92,11 @@ public class VoteController {
 
     // 투표 수정 화면 조회
     @GetMapping("/vote/edit/{id}")
-    public String editVoteForm(@PathVariable Long id, Model model) {
+    public String editVoteForm(@PathVariable Long id, Model model, HttpSession session) {
+        EditAuth.require(session, EditAuth.voteKey(id));
         VoteDTO voteDTO = voteService.getVoteDTOById(id);
-        log.info("테스트: " + voteDTO.getMaxOptions());
-        log.info("가가가: " + voteDTO.getMeetId());
+        // 비밀번호는 화면에 내려보내지 않음
+        voteDTO.setVotePassword(null);
 
         List<Options> options = voteService.getOptionsByVoteId(id);
 
@@ -106,8 +108,6 @@ public class VoteController {
     // 투표 생성하기
     @PostMapping("/vote")
     public String createVote(@ModelAttribute VoteDTO voteDTO, @RequestParam List<String> options, @RequestParam(required = false) String voteType, Model model, Long meetId) {
-        log.info("가나다라: " + voteDTO.getAllowMultipleVotes());
-
         if (voteDTO.getAllowMultipleVotes() == null) {
             voteDTO.setAllowMultipleVotes(false);
         }
@@ -127,19 +127,16 @@ public class VoteController {
     // 투표 수정
     @PostMapping("/vote/update/{id}")
     @Transactional
-    public String updateVote(@PathVariable Long id, @ModelAttribute VoteDTO voteDTO, @RequestParam List<String> options, HttpSession session, @RequestParam(required = false) Long meetId) {
-        log.info("나나나: " + voteDTO.getMeetId());
+    public String updateVote(@PathVariable Long id, @ModelAttribute VoteDTO voteDTO, @RequestParam List<String> options, HttpSession session) {
+        EditAuth.require(session, EditAuth.voteKey(id));
 
-        voteDTO.setMeetId(meetId);
-        Vote vote = voteService.convertToEntity(voteDTO);
-        vote.setId(id);
-        log.info("나나다: " + vote.getVoteType());
-        voteService.updateVote(vote, options);
+        // 종류·모임·작성자는 폼 값 말고 기존 값 그대로 씀
+        Vote vote = voteService.updateVote(id, voteDTO, options);
 
-        if (vote.getVoteType() == Vote.VoteType.PUBLIC) {
+        if (vote.getVoteType() == Vote.VoteType.PUBLIC || vote.getMeet() == null) {
             return "redirect:/";
         } else {
-            return "redirect:/meet/" + meetId;
+            return "redirect:/meet/" + vote.getMeet().getId();
         }
     }
 
@@ -158,11 +155,13 @@ public class VoteController {
 
     // 투표 삭제
     @PostMapping("/vote/delete/{id}")
-    public String deleteVote(@PathVariable Long id) {
+    public String deleteVote(@PathVariable Long id, HttpSession session) {
+        EditAuth.require(session, EditAuth.voteKey(id));
         Vote vote = voteService.getVoteById(id);
         Long meetId = vote.getMeet() != null ? vote.getMeet().getId() : null;
 
         voteService.deleteVote(id);
+        EditAuth.clear(session, EditAuth.voteKey(id));
 
         if (vote.getVoteType() == Vote.VoteType.PUBLIC) {
             return "redirect:/";
@@ -299,13 +298,15 @@ public class VoteController {
 
     @PostMapping("/vote/checkPassword")
     @ResponseBody
-    public Map<String, Object> checkVotePassword(@RequestBody Map<String, String> params) {
+    public Map<String, Object> checkVotePassword(@RequestBody Map<String, String> params, HttpSession session) {
         Long voteId = Long.parseLong(params.get("voteId"));
         String password = params.get("password");
 
-        log.debug("Received checkPassword request for voteId: {}, password: {}", voteId, password);
-
         boolean isPasswordCorrect = voteService.checkVotePassword(voteId, password);
+        // 맞으면 이 투표 수정·삭제를 잠깐 허용함
+        if (isPasswordCorrect) {
+            EditAuth.mark(session, EditAuth.voteKey(voteId));
+        }
         Map<String, Object> response = new HashMap<>();
         response.put("success", isPasswordCorrect);
 

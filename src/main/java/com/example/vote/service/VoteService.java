@@ -78,8 +78,8 @@ public class VoteService {
                     .orElseThrow(() -> new IllegalArgumentException("Invalid meet ID: " + voteDTO.getMeetId()));
         }
 
+        // 생성은 항상 새 id (폼의 id·날짜는 안 씀)
         Vote vote = Vote.builder()
-                .id(voteDTO.getId())
                 .kakaoId(voteDTO.getKakaoId())
                 .votePassword(voteDTO.getVotePassword())
                 .meet(meet)
@@ -88,11 +88,8 @@ public class VoteService {
                 .maxOptions(voteDTO.getMaxOptions())
                 .endTime(voteDTO.getEndTime())
                 .title(voteDTO.getTitle())
-                .formattedCreatedDate(voteDTO.getFormattedCreatedDate())
                 .updYn("N")
                 .delYn("N")
-                .createdDate(voteDTO.getCreatedDate())
-                .updatedDate(voteDTO.getUpdatedDate())
                 .build();
 
         Vote savedVote = voteRepository.save(vote);
@@ -109,7 +106,17 @@ public class VoteService {
     }
 
     @Transactional
-    public void updateVote(Vote vote, List<String> options) {
+    public Vote updateVote(Long id, VoteDTO voteDTO, List<String> options) {
+        // 기존 투표를 읽어 제목·중복투표 설정만 바꿈
+        Vote vote = getVoteById(id);
+        vote.setTitle(voteDTO.getTitle());
+        vote.setAllowMultipleVotes(Boolean.TRUE.equals(voteDTO.getAllowMultipleVotes()));
+        vote.setMaxOptions(voteDTO.getMaxOptions());
+        vote.setUpdYn("Y");
+        // 비밀번호 칸 비우면 기존 비밀번호 유지
+        if (voteDTO.getVotePassword() != null && !voteDTO.getVotePassword().isBlank()) {
+            vote.setVotePassword(voteDTO.getVotePassword());
+        }
         Vote savedVote = voteRepository.save(vote);
 //        optionRepository.deleteByVoteId(savedVote.getId()); // 여기서 동시성 제어 문제가 발생. 기존 코드: 한 번의 SQL DELETE 문으로 일괄 삭제. 수정된 코드: 여러 번의 SQL DELETE 문으로 개별 삭제. // 삭제 작업을 더 세밀하게 제어 -> 동시성제어
         List<Options> existingOptions = optionRepository.findByVoteId(savedVote.getId());
@@ -125,6 +132,7 @@ public class VoteService {
             optionRepository.save(option);
             optionNumber++;
         }
+        return savedVote;
     }
 
     // 투표 삭제
@@ -230,7 +238,7 @@ public class VoteService {
 
     public boolean checkVotePassword(Long voteId, String password) {
         Vote vote = voteRepository.findById(voteId).orElse(null);
-        return vote != null && password.equals(vote.getVotePassword());
+        return vote != null && password != null && password.equals(vote.getVotePassword());
     }
 
     public VoteDTO convertToDTO(Vote vote) {

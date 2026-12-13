@@ -81,9 +81,17 @@ public class MeetService {
     public void updateMeet(Long id, MeetDTO meetDTO) {
         meetRepository.findById(id).ifPresent(meet -> {
             meet.setMeetName(meetDTO.getMeetName());
-            meet.setCreatedPassword(meetDTO.getCreatedPassword());
-            meet.setMeetPassword(meetDTO.getMeetPassword());
-            meet.setEndDateTime(meetDTO.getEndDateTime());
+            // 비밀번호 칸 비우면 기존 값 유지
+            if (meetDTO.getCreatedPassword() != null && !meetDTO.getCreatedPassword().isBlank()) {
+                meet.setCreatedPassword(meetDTO.getCreatedPassword());
+            }
+            if (meetDTO.getMeetPassword() != null && !meetDTO.getMeetPassword().isBlank()) {
+                meet.setMeetPassword(meetDTO.getMeetPassword());
+            }
+            // 수정 화면에 종료일 칸이 없어서 안 오면 기존 값 유지
+            if (meetDTO.getEndDateTime() != null) {
+                meet.setEndDateTime(meetDTO.getEndDateTime());
+            }
             meetRepository.save(meet);
         });
     }

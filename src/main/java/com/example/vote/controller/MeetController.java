@@ -1,5 +1,6 @@
 package com.example.vote.controller;
 
+import com.example.vote.common.EditAuth;
 import com.example.vote.dto.MeetDTO;
 import com.example.vote.entity.Vote;
 import com.example.vote.repository.MeetRepository;
@@ -127,8 +128,14 @@ public class MeetController {
 
     // 모임 수정
     @GetMapping("/edit/{id}")
-    public String editMeetForm(@PathVariable Long id, Model model) {
-        meetService.getMeetById(id).ifPresent(meet -> model.addAttribute("meet", meet));
+    public String editMeetForm(@PathVariable Long id, Model model, HttpSession session) {
+        EditAuth.require(session, EditAuth.meetKey(id));
+        // 비밀번호는 화면에 내려보내지 않음
+        meetService.getMeetById(id).ifPresent(meet -> {
+            meet.setCreatedPassword(null);
+            meet.setMeetPassword(null);
+            model.addAttribute("meet", meet);
+        });
 //        Optional<MeetDTO> optionalMeet = meetService.getMeetById(id);
 //
 //        MeetDTO meet = optionalMeet.get();
@@ -139,39 +146,42 @@ public class MeetController {
 
     // 모임 수정
     @PostMapping("/edit/{id}")
-    public String editMeet(@PathVariable Long id, @ModelAttribute MeetDTO meetDTO) {
+    public String editMeet(@PathVariable Long id, @ModelAttribute MeetDTO meetDTO, HttpSession session) {
+        EditAuth.require(session, EditAuth.meetKey(id));
         meetService.updateMeet(id, meetDTO);
         return "redirect:/meet/privateVoteList";
     }
 
     // 모임 삭제
     @PostMapping("/delete/{id}")
-    public String deleteMeet(@PathVariable Long id) {
+    public String deleteMeet(@PathVariable Long id, HttpSession session) {
+        EditAuth.require(session, EditAuth.meetKey(id));
         meetService.deleteMeet(id);
+        EditAuth.clear(session, EditAuth.meetKey(id));
         return "redirect:/meet/privateVoteList";
     }
 
     @PostMapping("/checkPassword")
     @ResponseBody
-    public Map<String, Object> checkPassword(@RequestBody Map<String, String> params) {
+    public Map<String, Object> checkPassword(@RequestBody Map<String, String> params, HttpSession session) {
         Long meetId = Long.parseLong(params.get("meetId"));
         String password = params.get("password");
-
-        log.debug("Received checkPassword request for meetId: {}, password: {}", meetId, password);
+        // admin 이면 수정·삭제용 관리자 비밀번호, 아니면 참가 비밀번호 확인
+        boolean admin = "admin".equals(params.get("purpose"));
 
         Optional<MeetDTO> optionalMeet = meetService.getMeetById(meetId);
         Map<String, Object> response = new HashMap<>();
 
-        if (optionalMeet.isPresent()) {
+        boolean success = false;
+        if (optionalMeet.isPresent() && password != null) {
             MeetDTO meet = optionalMeet.get();
-            if (meet.getMeetPassword().equals(password)) {
-                response.put("success", true);
-            } else {
-                response.put("success", false);
-            }
-        } else {
-            response.put("success", false);
+            String expected = admin ? meet.getCreatedPassword() : meet.getMeetPassword();
+            success = password.equals(expected);
         }
+        if (success && admin) {
+            EditAuth.mark(session, EditAuth.meetKey(meetId));
+        }
+        response.put("success", success);
 
         return response;
     }

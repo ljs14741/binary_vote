@@ -228,7 +228,8 @@
                     'Content-Type': 'application/json',
                     [csrfHeader]: csrfToken // CSRF 토큰을 헤더에 포함
                 },
-                body: JSON.stringify({ meetId: meetId, password: password })
+                // 참여는 참가 비밀번호, 수정·삭제는 관리자 비밀번호로 확인
+                body: JSON.stringify({ meetId: meetId, password: password, purpose: action === '/meet/join' ? 'join' : 'admin' })
             })
                 .then(response => {
                     if (!response.ok) {
