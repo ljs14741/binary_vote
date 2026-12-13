@@ -98,21 +98,19 @@ public class VoteController {
     }
 
     @PostMapping("/vote")
-    public String createVote(@ModelAttribute VoteDTO voteDTO, @RequestParam List<String> options, @RequestParam(required = false) String voteType, Model model, Long meetId) {
+    public String createVote(@ModelAttribute VoteDTO voteDTO, @RequestParam List<String> options, @RequestParam(required = false) String voteType) {
         if (voteDTO.getAllowMultipleVotes() == null) {
             voteDTO.setAllowMultipleVotes(false);
         }
 
+        // 만든 직후엔 목록 말고 내 투표 화면으로. ?created=1 이면 맨 위에 "친구에게 보내기" 가 뜸
         if ("PRIVATE".equals(voteType)) {
             voteDTO.setVoteType(Vote.VoteType.PRIVATE);
-            voteService.createVote(voteDTO, options);
-            voteDTO.setMeetId(meetId);
-            return "redirect:/meet/" + meetId;
         } else {
             voteDTO.setVoteType(Vote.VoteType.PUBLIC);
-            voteService.createVote(voteDTO, options);
-            return "redirect:/";
         }
+        Vote saved = voteService.createVote(voteDTO, options);
+        return "redirect:/vote/" + saved.getId() + "?created=1";
     }
 
     @PostMapping("/vote/update/{id}")

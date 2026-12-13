@@ -67,6 +67,9 @@
   </form>
 </div>
 
+<!--/* 모임 초대: 링크를 받은 친구는 비밀번호만 넣으면 이 방으로 들어옴 (MeetController ?join=) */-->
+<div th:replace="~{fragments/share :: shareBar(|https://vote.binaryworld.kr/meet/${meet.id}|, |${meet.meetName} 모임 투표|, '모임 비밀번호를 넣고 들어와서 투표해 주세요', '모임 들어가기', null, '모임 친구 초대하기 (비밀번호는 따로 알려 주세요)', false)}"></div>
+
 <div class="vote-list-container">
   <div id="public-votes" class="tab active">
     <div class="list-header">

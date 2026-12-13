@@ -66,6 +66,46 @@
 </div>
 
 <div class="vote-list-container">
+    <!--/* 초대 링크로 온 사람 (?join=모임번호): 어느 모임인지 보여 주고 바로 비밀번호 넣게 함. 예전엔 설명 없이 목록만 보였음 */-->
+    <div class="bw-meet-invite" id="meet-invite" th:if="${joinMeetId != null}">
+        <p class="bw-meet-invite-kicker">초대받은 모임</p>
+        <h2 th:text="${joinMeetName}">모임명</h2>
+        <p>모임을 만든 친구에게 받은 비밀번호를 넣으면 들어가서 투표할 수 있어요.</p>
+        <form th:attr="onsubmit='return checkPasswordAndSubmit(this, \'/meet/join\');'">
+            <input type="hidden" name="meetId" th:value="${joinMeetId}">
+            <button type="submit" class="vote-button">비밀번호 넣고 들어가기</button>
+        </form>
+    </div>
+    <style th:if="${joinMeetId != null}">
+        .bw-meet-invite {
+            margin: 0 0 1.2rem;
+            padding: 1.1rem 1.2rem;
+            border: 2px solid var(--bw-accent);
+            border-radius: calc(var(--bw-radius) + 2px);
+            background: var(--bw-accent-soft);
+            text-align: center;
+        }
+
+        .bw-meet-invite-kicker {
+            margin: 0;
+            color: var(--bw-accent);
+            font-size: 0.78rem;
+            font-weight: 800;
+            letter-spacing: 0.08em;
+        }
+
+        .bw-meet-invite h2 {
+            margin: 0.25rem 0 0.4rem;
+            color: var(--bw-text);
+            font-size: 1.25rem;
+        }
+
+        .bw-meet-invite p {
+            margin: 0 0 0.8rem;
+            color: var(--bw-muted);
+            font-size: 0.9rem;
+        }
+    </style>
     <div class="tab-buttons-wrapper">
         <div class="tab-buttons" role="tablist">
             <button class="tab-button" type="button" onclick="openTab(event, 'public-votes')">공개투표</button>

@@ -54,8 +54,16 @@ public class MeetController {
     public String getAllPrivateMeets(
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "10") int size,
+            @RequestParam(required = false) Long join,
             Model model) {
 
+        // 초대 링크(/meet/{id})로 왔는데 아직 비밀번호를 안 넣은 사람: 그 모임 이름만 보여 주고 비밀번호 입력을 띄움
+        if (join != null) {
+            meetService.getMeetById(join).ifPresent(m -> {
+                model.addAttribute("joinMeetId", m.getId());
+                model.addAttribute("joinMeetName", m.getMeetName());
+            });
+        }
         var meetsPage = meetService.getPagedMeets(page, size);
         model.addAttribute("meets", meetsPage.getContent());
         model.addAttribute("currentPage", page);
@@ -65,12 +73,12 @@ public class MeetController {
 
     @GetMapping("/{id}")
     public String getMeetById(@PathVariable Long id, Model model, HttpSession session) {
-        // 없는 모임은 404 (공용 오류 화면), 비밀번호 안 넣었으면 목록으로
+        // 없는 모임은 404 (공용 오류 화면), 비밀번호 안 넣었으면 목록에서 이 모임 비밀번호 입력을 띄움
         MeetDTO meet = meetService.getMeetById(id)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "모임 없음 id=" + id));
         String sessionPassword = (String) session.getAttribute("meetPassword");
         if (!meet.getMeetPassword().equals(sessionPassword)) {
-            return "redirect:/meet/privateVoteList";
+            return "redirect:/meet/privateVoteList?join=" + id;
         }
         List<Vote> votes = voteService.getAllPrivateVotes(id);
         model.addAttribute("meet", meet);

@@ -6,6 +6,22 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="description" th:content="${vote.title} + ' — 익명으로 투표에 참여하세요. Binary World 무료 익명 투표.'" content="간단한 단계를 통해 익명 투표를 생성하세요. 다양한 옵션을 설정하여 투표를 커스터마이징할 수 있습니다.">
 
+    <!--/* 카톡·SNS 미리보기. 공개 투표는 제목·선택지, 비공개 모임 투표는 제목을 안 보이게 */-->
+    <link rel="canonical" th:href="|https://vote.binaryworld.kr/vote/${vote.id}|">
+    <meta property="og:type" content="website">
+    <meta property="og:site_name" content="Binary World 익명 투표">
+    <meta property="og:url" th:content="|https://vote.binaryworld.kr/vote/${vote.id}|">
+    <meta property="og:image" content="https://vote.binaryworld.kr/img/radish.png">
+    <th:block th:if="${vote.meet == null}">
+    <meta property="og:title" th:content="|🗳️ ${vote.title}|">
+    <meta property="og:description" th:content="${#strings.abbreviate(#strings.listJoin(options.![optionText], ' vs '), 90)} + ' — 눌러서 익명으로 한 표 (가입 없이)'">
+    </th:block>
+    <th:block th:unless="${vote.meet == null}">
+    <meta property="og:title" content="비공개 모임 투표 | Binary World">
+    <meta property="og:description" content="모임 비밀번호를 아는 사람만 참여하는 익명 투표예요.">
+    </th:block>
+    <meta name="twitter:card" content="summary">
+
     <!-- ✅ 파비콘 (모든 디바이스용 포함) -->
     <link rel="icon" href="/img/favicon/favicon.ico" type="image/x-icon">
     <link rel="apple-touch-icon" sizes="57x57" href="/img/favicon/apple-icon-57x57.png">
@@ -58,8 +74,15 @@
 </div>
 
 <div class="bw-vote-toolbar">
-    <a href="/" class="home-button">← 목록으로</a>
+    <a th:if="${vote.meet == null}" href="/" class="home-button">← 목록으로</a>
+    <a th:unless="${vote.meet == null}" th:href="@{/meet/{id}(id=${vote.meet.id})}" href="/meet/1" class="home-button">← 모임으로</a>
 </div>
+
+<!--/* 만든 직후 (?created=1): 링크를 보내야 표가 모이니 맨 위에서 바로 보내게 함 */-->
+<th:block th:if="${param.created != null}">
+    <th:block th:if="${vote.meet == null}"><div th:replace="~{fragments/share :: shareBar(|https://vote.binaryworld.kr/vote/${vote.id}|, |🗳️ ${vote.title}|, ${#strings.abbreviate(#strings.listJoin(options.![optionText], ' vs '), 90)}, '투표하기', |https://vote.binaryworld.kr/vote/results/${vote.id}|, '투표를 만들었어요! 링크를 보내야 표가 모여요', true)}"></div></th:block>
+    <th:block th:unless="${vote.meet == null}"><div th:replace="~{fragments/share :: shareBar(|https://vote.binaryworld.kr/meet/${vote.meet.id}|, ${vote.title}, '모임 비밀번호를 넣고 들어와서 투표해 주세요', '모임 들어가기', null, '투표를 만들었어요! 모임 친구들에게 알려 주세요 (비밀번호는 따로)', true)}"></div></th:block>
+</th:block>
 
 <div class="vote-container">
     <p class="bw-vote-rule" th:if="${vote.allowMultipleVotes}">
@@ -84,6 +107,11 @@
     <div th:if="${error == 'already-voted'}" class="error-message">이미 투표했습니다.</div>
     <div th:if="${error == 'multiple-not-allowed'}" class="error-message">중복 투표가 허용되지 않습니다.</div>
 </div>
+
+<th:block th:if="${param.created == null}">
+    <th:block th:if="${vote.meet == null}"><div th:replace="~{fragments/share :: shareBar(|https://vote.binaryworld.kr/vote/${vote.id}|, |🗳️ ${vote.title}|, ${#strings.abbreviate(#strings.listJoin(options.![optionText], ' vs '), 90)}, '투표하기', |https://vote.binaryworld.kr/vote/results/${vote.id}|, '친구들 생각도 물어보기', false)}"></div></th:block>
+    <th:block th:unless="${vote.meet == null}"><div th:replace="~{fragments/share :: shareBar(|https://vote.binaryworld.kr/meet/${vote.meet.id}|, ${vote.title}, '모임 비밀번호를 넣고 들어와서 투표해 주세요', '모임 들어가기', null, '모임 친구에게 알리기 (비밀번호는 따로)', false)}"></div></th:block>
+</th:block>
 
 <div id="guideModal" class="modal-overlay" style="display: none;">
     <div class="modal-content">
